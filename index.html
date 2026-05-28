@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tata Surya Digital 3D Modern - edutech 21 sanggalea</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #020206;
+            --neon-blue: #00f3ff;
+            --neon-purple: #9d00ff;
+            --sun-color: #ffcc00;
+            --glass-bg: rgba(10, 10, 25, 0.7);
+            --glass-border: rgba(0, 243, 255, 0.2);
+            --font-main: 'Poppins', sans-serif;
+            --font-ace: 'Orbitron', sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; outline: none; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #fff;
+            font-family: var(--font-main);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        h1, h2, h3, .ace-font { font-family: var(--font-ace); text-transform: uppercase; letter-spacing: 1px; }
+        .glow-text { color: var(--neon-blue); text-shadow: 0 0 10px var(--neon-blue), 0 0 20px var(--neon-blue); }
+
+        #space-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+
+        #splash-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #101030 0%, var(--bg-dark) 70%);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 9999; transition: opacity 1.5s ease-out, visibility 1.5s;
+        }
+        .loader {
+            width: 80px; height: 80px; border: 2px solid transparent;
+            border-top-color: var(--neon-blue); border-radius: 50%;
+            animation: spin 1s linear infinite; margin-top: 30px;
+            box-shadow: 0 0 15px var(--neon-blue);
+        }
+
+        #app-container { display: flex; width: 100%; height: 100%; position: relative; z-index: 10; }
+
+        .glass-panel {
+            background: var(--glass-bg); backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border); border-radius: 12px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5); padding: 20px; transition: all 0.3s ease;
+        }
+
+        #left-panel {
+            width: 320px; height: calc(100% - 40px);
+            margin: 20px; display: flex; flex-direction: column; gap: 15px;
+        }
+        .modes-group { display: flex; flex-direction: column; gap: 10px; }
+        #mini-map { flex: 1; overflow-y: auto; padding-right: 5px; }
+        #planet-list { list-style: none; margin-top: 10px; }
+        #planet-list li {
+            padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.05);
+            cursor: pointer; transition: all 0.2s; border-radius: 6px;
+            display: flex; align-items: center; gap: 10px;
+        }
+        #planet-list li:hover { background: rgba(0, 243, 255, 0.1); color: var(--neon-blue); transform: translateX(5px); }
+
+        #simulation-area { flex: 1; position: relative; perspective: 2000px; overflow: hidden; }
+
+        #orbit-container {
+            position: absolute; top: 50%; left: 50%; width: 1400px; height: 1400px;
+            transform: translate(-50%, -50%) rotateX(65deg); transform-style: preserve-3d; transition: transform 0.5s ease;
+        }
+
+        .orbit-line {
+            position: absolute; top: 50%; left: 50%; border: 1px solid rgba(0, 243, 255, 0.2);
+            border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none;
+            box-shadow: 0 0 5px rgba(0, 243, 255, 0.05);
+        }
+
+        #sun {
+            position: absolute; top: 50%; left: 50%; width: 120px; height: 120px;
+            background: radial-gradient(circle, #fff 0%, #ffcc00 30%, #ff6600 60%, transparent 100%);
+            border-radius: 50%; transform: translate(-50%, -50%) rotateX(-65deg);
+            box-shadow: 0 0 60px #ffcc00, 0 0 120px #ff6600, 0 0 200px rgba(255, 102, 0, 0.5); z-index: 5;
+            cursor: pointer; transition: transform 0.3s;
+        }
+        #sun:hover { transform: translate(-50%, -50%) rotateX(-65deg) scale(1.1); }
+
+        #planets-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+        .planet-detector { position: absolute; border-radius: 50%; cursor: pointer; }
+        
+        .planet-visual {
+            position: absolute; border-radius: 50%; pointer-events: auto; cursor: pointer;
+            transform-origin: center center; transition: transform 0.2s ease, box-shadow 0.2s ease;
+            background-size: 100% 100%;
+        }
+        .planet-visual:hover { transform: translate(-50%, -50%) scale(1.3); box-shadow: 0 0 35px rgba(0, 243, 255, 0.8) !important; }
+        .planet-atmosphere { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 50%; }
+
+        .saturn-rings {
+            position: absolute; top: 50%; left: 50%; width: 240%; height: 240%;
+            background: skewY(-5deg) rotateX(75deg); border-radius: 50%; border: 15px solid rgba(180, 160, 130, 0.6);
+            box-shadow: 0 0 10px rgba(0,0,0,0.5); transform: translate(-50%, -50%); pointer-events: none;
+        }
+
+        #bottom-controls {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; z-index: 20; padding: 10px 20px;
+        }
+
+        button {
+            background: rgba(255,255,255,0.05); color: #fff; border: 1px solid var(--neon-blue);
+            padding: 12px 20px; border-radius: 8px; cursor: pointer;
+            font-family: var(--font-main); font-weight: 600; transition: all 0.3s;
+            display: flex; align-items: center; gap: 8px;
+        }
+        button:hover:not(:disabled) {
+            background: var(--neon-blue); color: var(--bg-dark);
+            box-shadow: 0 0 15px var(--neon-blue); transform: translateY(-2px);
+        }
+        button:disabled { opacity: 0.4; cursor: not-allowed; border-color: #555; }
+        .btn.active { background: var(--neon-purple); border-color: var(--neon-purple); box-shadow: 0 0 15px var(--neon-purple); }
+
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85);
+            display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 1; transition: opacity 0.5s;
+        }
+        .modal.hidden { opacity: 0; pointer-events: none; }
+        .modal-content {
+            width: 700px; max-width: 90%; max-height: 90vh; overflow-y: auto; position: relative;
+            border: 1px solid rgba(0, 243, 255, 0.3); box-shadow: 0 0 30px rgba(0, 243, 255, 0.2);
+            animation: modalSlideIn 0.5s ease-out; background: var(--glass-bg); backdrop-filter: blur(15px); border-radius: 12px; padding: 20px;
+        }
+        .close-btn {
+            position: absolute; top: 15px; right: 15px; background: none; border: none;
+            color: #888; font-size: 28px; cursor: pointer; transition: color 0.3s; padding: 0;
+        }
+        .close-btn:hover { color: #fff; background: none; box-shadow: none; transform: none; }
+
+        .modal-body { display: flex; gap: 30px; margin-top: 20px; align-items: flex-start; }
+        #modal-visual-large { width: 180px; height: 180px; border-radius: 50%; flex-shrink: 0; position: relative; }
+        .info-list { list-style: none; margin: 15px 0; font-size: 14px; }
+        .info-list li { margin-bottom: 10px; display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 5px;}
+        .info-list li strong { color: #aaa; font-weight: 400; }
+        .info-list li span { font-weight: 600; color: #fff; }
+        .fun-fact-box {
+            background: rgba(0, 243, 255, 0.05); border-left: 3px solid var(--neon-blue);
+            padding: 15px; margin-top: 15px; border-radius: 4px; font-style: italic; color: #ddd;
+        }
+
+        .grid-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 20px; }
+        .enc-card {
+            background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(157, 0, 255, 0.2);
+            padding: 20px; border-radius: 10px; text-align: center; cursor: pointer; transition: all 0.3s;
+        }
+        .enc-card:hover { border-color: var(--neon-purple); background: rgba(157, 0, 255, 0.1); transform: translateY(-5px); box-shadow: 0 0 15px var(--neon-purple); }
+        #quiz-options button { display: block; width: 100%; margin-bottom: 12px; text-align: left; background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.1); }
+        .feedback-correct { background: rgba(0, 255, 100, 0.05); border: 1px solid #00ff64; padding: 15px; border-radius: 8px; margin-top: 15px;}
+        .feedback-wrong { background: rgba(255, 50, 50, 0.05); border: 1px solid #ff3232; padding: 15px; border-radius: 8px; margin-top: 15px; }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        @keyframes modalSlideIn { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .corner-watermark {
+            position: fixed; bottom: 30px; left: 20px; font-family: var(--font-ace); font-size: 12px;
+            color: rgba(0, 243, 255, 0.4); z-index: 50; pointer-events: none; text-shadow: 0 0 5px rgba(0, 243, 255, 0.2); letter-spacing: 1px;
+        }
+        #hologram-watermark-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 5; pointer-events: none; opacity: 0.03;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="250" height="150" viewBox="0 0 250 150"><text x="50%" y="50%" dy=".35em" text-anchor="middle" font-family="Orbitron, sans-serif" font-size="14" fill="white" transform="rotate(-30 125 75)">edutech 21 sanggalea</text></svg>');
+            background-repeat: repeat;
+        }
+        footer { position: fixed; bottom: 5px; right: 20px; font-size: 10px; opacity: 0.4; z-index: 5; color: #fff; }
+
+        @media (max-width: 768px) {
+            #app-container { flex-direction: column-reverse; }
+            #left-panel { width: calc(100% - 20px); height: auto; margin: 10px; position: absolute; top: 0; left: 0; z-index: 30;}
+            #simulation-area { height: 100vh; width: 100vw; }
+            #orbit-container { width: 100vh; height: 100vh; }
+            #mini-map { display: none; }
+            .modal-body { flex-direction: column; align-items: center; text-align: center; }
+            #modal-visual-large { width: 120px; height: 120px; }
+            #bottom-controls { scale: 0.8; bottom: 10px; width: 100%; justify-content: center; gap: 10px;}
+            .corner-watermark { bottom: auto; top: 10px; left: auto; right: 10px; font-size: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="bg-music" loop>
+        <source src="https://assets.mixkit.co/active_storage/sfx/284/284-preview.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="splash-screen">
+        <h1 class="glow-text ace-font" style="font-size: 32px; text-align: center;">Eksplorasi Tata Surya Digital</h1>
+        <p style="margin-top: 10px; color: #aaa; letter-spacing: 2px;">Visualisasi 3D Realistik - edutech 21 sanggalea</p>
+        <div class="loader"></div>
+    </div>
+
+    <canvas id="space-canvas"></canvas>
+    <div id="hologram-watermark-overlay"></div>
+    <div class="corner-watermark">© edutech 21 sanggalea</div>
+
+    <div id="app-container">
+        <aside id="left-panel" class="glass-panel">
+            <h2 class="glow-text ace-font">Misi Kontrol</h2>
+            <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.1);">
+            
+            <div class="modes-group">
+                <button id="btn-learn" class="btn active ui-sound">🪐 Mode Belajar</button>
+                <button id="btn-encyclopedia" class="btn ui-sound">📚 Ensiklopedia</button>
+                <button id="btn-quiz" class="btn ui-sound">🧠 Uji Kemampuan</button>
+                <button id="btn-game" class="btn ui-sound">🎮 Game Susun</button>
+            </div>
+            
+            <div id="mini-map" class="glass-panel" style="background: rgba(0,0,0,0.3); margin-top: 5px;">
+                <h3 class="ace-font" style="font-size: 14px; color: #aaa;">Navigasi Cepat</h3>
+                <ul id="planet-list"></ul>
+            </div>
+            
+            <div class="controls-group" style="margin-top: auto;">
+                <button id="btn-music" class="ui-sound" style="width: 100%; justify-content: center; border-color: rgba(255,255,255,0.2);">🔊 Audio: OFF</button>
+            </div>
+        </aside>
+
+        <main id="simulation-area">
+            <div id="orbit-container">
+                <div id="sun" class="planet-interactive" title="Klik untuk info Matahari"></div>
+                <div id="orbit-lines-placeholder"></div>
+                <div id="detectors-placeholder"></div>
+            </div>
+            
+            <div id="planets-layer"></div>
+            
+            <div id="bottom-controls" class="glass-panel">
+                <button id="btn-zoom-out" class="ui-sound" title="Zoom Out">🔍 -</button>
+                <button id="btn-zoom-in" class="ui-sound" title="Zoom In">🔍 +</button>
+                <button id="btn-play-pause" class="ui-sound">⏸ Pause</button>
+                <button id="btn-speed" class="ui-sound">⏩ Cepat</button>
+                <button id="btn-reset" class="ui-sound">🔄 Reset</button>
+                <button id="btn-fullscreen" class="ui-sound" style="border-color: var(--neon-purple);">🔲 Fullscreen</button>
+            </div>
+        </main>
+    </div>
+    
+    <div id="planet-modal" class="modal hidden">
+        <div class="modal-content">
+            <button class="close-btn ui-sound" id="close-planet">&times;</button>
+            <h2 id="modal-title" class="glow-text ace-font" style="font-size: 28px;">Nama Planet</h2>
+            <div class="modal-body">
+                <div id="modal-visual-large"><div class="planet-atmosphere"></div></div>
+                <div class="modal-info" style="flex: 1;">
+                    <div id="modal-classification" style="margin-bottom: 10px;"></div>
+                    <p id="modal-desc" style="line-height: 1.6; color: #eee; text-align: justify;"></p>
+                    <ul class="info-list">
+                        <li><strong>Diameter</strong> <span id="modal-diameter"></span></li>
+                        <li><strong>Satelit Alam</strong> <span id="modal-moons"></span></li>
+                        <li><strong>Periode Revolusi</strong> <span id="modal-rev"></span></li>
+                    </ul>
+                    <div class="fun-fact-box ace-font">
+                        <strong style="color: var(--neon-blue); font-style: normal;">Fakta Unik:</strong> 
+                        <span id="modal-fact"></span>
+                    </div>
+                    <button id="btn-speak" class="pulse ace-font ui-sound" style="margin-top: 20px; width: 100%; justify-content: center; box-shadow: 0 0 15px var(--neon-blue);">🔊 Dengarkan Penjelasan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="encyclopedia-modal" class="modal hidden">
+        <div class="modal-content" style="width: 850px;">
+            <button class="close-btn ui-sound" id="close-encyclopedia">&times;</button>
+            <h2 class="glow-text ace-font">Ensiklopedia Benda Langit</h2>
+            <div id="encyclopedia-grid" class="grid-container"></div>
+            <div id="encyclopedia-detail" class="hidden" style="margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 20px;">
+                <button id="back-encyclopedia" class="ui-sound" style="margin-bottom: 15px; padding: 8px 15px; font-size: 12px;">⬅ Kembali</button>
+                <div style="display: flex; gap: 20px; align-items: center;">
+                    <div id="enc-visual" style="width: 100px; height: 100px; border-radius: 50%; flex-shrink: 0;"></div>
+                    <div>
+                        <h3 id="enc-title" class="ace-font glow-text"></h3>
+                        <p id="enc-desc" style="line-height: 1.6; margin-top: 10px; color: #ddd;"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="quiz-modal" class="modal hidden">
+        <div class="modal-content">
+            <button class="close-btn ui-sound" id="close-quiz">&times;</button>
+            <h2 class="glow-text ace-font">Uji Kemampuan Kosmik</h2>
+            <div id="quiz-container" style="margin-top: 20px;">
+                <h3 id="quiz-question" style="font-family: var(--font-main); text-transform: none; font-size: 18px; line-height: 1.4; margin-bottom: 20px;">Pertanyaan?</h3>
+                <div id="quiz-options"></div>
+                <div id="quiz-feedback" class="hidden">
+                    <h4 id="feedback-title" class="ace-font"></h4>
+                    <p id="feedback-desc" style="font-size: 14px; margin-top: 5px; color: #ddd;"></p>
+                </div>
+                <button id="btn-next-quiz" class="btn hidden ace-font ui-sound" style="margin-top: 20px; width: 100%; justify-content: center; background: var(--neon-purple); border-color: var(--neon-purple);">Lanjut Pertanyaan ➡</button>
+                <p id="quiz-score" class="ace-font" style="margin-top: 20px; text-align: center; color: #aaa;">Skor: 0</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-modal" class="modal hidden">
+        <div class="modal-content" style="width: 750px;">
+            <button class="close-btn ui-sound" id="close-game">&times;</button>
+            <h2 class="glow-text ace-font">Mini Game: Susun Tata Surya</h2>
+            <p style="color: #aaa; margin-top: 5px;">Misi: Klik nama planet secara berurutan mulai dari yang **Paling Dekat dengan Matahari**!</p>
+            <div class="game-zone">
+                <div class="slots-container" id="game-slots"></div>
+                <div class="items-container" id="game-choices"></div>
+                <div id="game-feedback" style="text-align: center; font-weight: bold; font-size: 16px; min-height: 24px;"></div>
+                <button id="btn-reset-game" class="btn ace-font ui-sound" style="margin: 10px auto 0 auto; background: var(--neon-purple); border-color: var(--neon-purple);">🔄 Ulangi Game</button>
+            </div>
+        </div>
+    </div>
+
+    <footer>Dikembangkan untuk Pembelajaran - edutech 21 sanggalea</footer>
+
+    <script>
+        const AudioEngine = {
+            ctx: null,
+            init: function() {
+                if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            },
+            playSFX: function(type) {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gainNode = this.ctx.createGain();
+                osc.connect(gainNode);
+                gainNode.connect(this.ctx.destination);
+                const now = this.ctx.currentTime;
+                
+                if (type === 'hover') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(800, now);
+                    osc.frequency.exponentialRampToValueAtTime(1200, now + 0.05);
+                    gainNode.gain.setValueAtTime(0.05, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                    osc.start(now); osc.stop(now + 0.05);
+                } else if (type === 'click') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(400, now);
+                    osc.frequency.exponentialRampToValueAtTime(200, now + 0.1);
+                    gainNode.gain.setValueAtTime(0.1, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                    osc.start(now); osc.stop(now + 0.1);
+                } else if (type === 'correct') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.setValueAtTime(554.37, now + 0.1); 
+                    osc.frequency.setValueAtTime(659.25, now + 0.2); 
+                    gainNode.gain.setValueAtTime(0.1, now);
+                    gainNode.gain.linearRampToValueAtTime(0.001, now + 0.5);
+                    osc.start(now); osc.stop(now + 0.5);
+                } else if (type === 'wrong') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.linearRampToValueAtTime(100, now + 0.2);
+                    gainNode.gain.setValueAtTime(0.1, now);
+                    gainNode.gain.linearRampToValueAtTime(0.001, now + 0.2);
+                    osc.start(now); osc.stop(now + 0.2);
+                }
+            }
+        };
+
+        const SCALE_ORBIT = 1.0; const BASE_SPEED = 0.005; const SYSTEM_TILT = 65; 
+
+        const planetData = [
+            { id: 'merkurius', name: 'Merkurius', size: 15, orbitR: 120, speed: 4.1, moons: 0, rev: '88 Hari', diameter: '4.879 Km', type: 'Planet Dalam', colorBase: '#999999', glow: 'rgba(150,150,150,0.3)', desc: 'Planet terkecil dan terdekat dari Matahari.', fact: 'Tahun di Merkurius hanya 88 hari bumi.' },
+            { id: 'venus', name: 'Venus', size: 24, orbitR: 180, speed: 1.6, moons: 0, rev: '225 Hari', diameter: '12.104 Km', type: 'Planet Dalam', colorBase: '#e6c229', glow: 'rgba(230, 194, 41, 0.4)', desc: 'Planet terpanas karena efek rumah kaca ekstrem.', fact: 'Sering disebut Bintang Kejora.' },
+            { id: 'bumi', name: 'Bumi', size: 26, orbitR: 250, speed: 1.0, moons: 1, rev: '365 Hari', diameter: '12.742 Km', type: 'Planet Dalam', colorBase: '#2b82c9', glow: 'rgba(43, 130, 201, 0.5)', desc: 'Satu-satunya planet yang mendukung kehidupan.', fact: '70% permukaannya ditutupi air.' },
+            { id: 'mars', name: 'Mars', size: 19, orbitR: 320, speed: 0.53, moons: 2, rev: '687 Hari', diameter: '6.779 Km', type: 'Planet Dalam', colorBase: '#c1440e', glow: 'rgba(193, 68, 14, 0.5)', desc: 'Planet merah yang memiliki gunung tertinggi.', fact: 'Dikenal sebagai Planet Merah.' },
+            { id: 'yupiter', name: 'Yupiter', size: 60, orbitR: 450, speed: 0.08, moons: 79, rev: '11,9 Tahun', diameter: '139.820 Km', type: 'Planet Luar', colorBase: '#c88b3a', glow: 'rgba(200, 139, 58, 0.3)', desc: 'Planet gas raksasa terbesar di tata surya.', fact: 'Memiliki badai raksasa abadi (Great Red Spot).' },
+            { id: 'saturnus', name: 'Saturnus', size: 52, orbitR: 580, speed: 0.03, moons: 82, rev: '29,5 Tahun', diameter: '116.460 Km', type: 'Planet Luar', colorBase: '#ead6b8', glow: 'rgba(234, 214, 184, 0.3)', hasRings: true, desc: 'Planet bercincin megah dari serpihan es.', fact: 'Cincinnya terbuat dari miliaran es dan batu.' },
+            { id: 'uranus', name: 'Uranus', size: 40, orbitR: 690, speed: 0.01, moons: 27, rev: '84 Tahun', diameter: '50.724 Km', type: 'Planet Luar', colorBase: '#73c2fb', glow: 'rgba(115, 194, 251, 0.4)', desc: 'Planet es yang berputar miring pada porosnya.', fact: 'Berputar menggelinding seperti bola.' },
+            { id: 'neptunus', name: 'Neptunus', size: 38, orbitR: 780, speed: 0.006, moons: 14, rev: '165 Tahun', diameter: '49.244 Km', type: 'Planet Luar', colorBase: '#274687', glow: 'rgba(39, 70, 135, 0.5)', desc: 'Planet terjauh dengan badai paling kencang.', fact: 'Memiliki angin tercepat di tata surya.' }
+        ];
+
+        const sunData = { name: 'Matahari', colorBase: '#ffcc00', glow: 'rgba(255, 102, 0, 0.6)', type: 'Bintang Pusat', desc: 'Bintang pusat tata surya penyuplai energi terbesar.', diameter: '1.392.700 Km', moons: '0', rev: '-', fact: 'Ukurannya sangat raksasa dengan gravitasi terkuat.' };
+
+        const encyclopediaData = [
+            { name: "Komet", visual: "radial-gradient(circle at center, #fff, #87ceeb)", desc: "Gumpalan es dan debu dengan orbit lonjong, membentuk ekor saat dekat matahari." },
+            { name: "Asteroid", visual: "radial-gradient(circle at center, #8b8378, #4a4a4a)", desc: "Bebatuan ruang angkasa di antara Mars dan Yupiter." },
+            { name: "Meteoroid", visual: "radial-gradient(circle at center, #a0522d, #000)", desc: "Pecahan logam angkasa. Jika terbakar di atmosfer disebut Meteor." }
+        ];
+
+        const quizData = [
+            { q: "Planet apa yang paling panas di Tata Surya?", opts: ["Merkurius", "Venus", "Mars"], a: 1, exp: "Venus adalah yang terpanas karena efek rumah kaca ekstrem dari atmosfer tebalnya." },
+            { q: "Planet mana yang memiliki cincin yang terbuat dari es dan batu?", opts: ["Saturnus", "Yupiter", "Uranus"], a: 0, exp: "Saturnus terkenal dengan sistem cincin raksasanya." },
+            { q: "Termasuk kelompok apakah Bumi dan Mars?", opts: ["Planet Luar", "Planet Gas", "Planet Dalam"], a: 2, exp: "Keduanya adalah Planet Dalam karena berbatu dan dekat matahari." }
+        ];
+
+        // PERBAIKAN: Menambahkan `currentUtterance` ke dalam State Global
+        const State = { isPlaying: true, speedMultiplier: 1.0, currentZoom: 0.7, time: 0, quiz: { currentQ: 0, score: 0 }, gameOrder: [], currentUtterance: null };
+        const planetObjects = []; 
+
+        function initSolarSystem() {
+            const els = {
+                orbitContainer: document.getElementById('orbit-container'),
+                planetsLayer: document.getElementById('planets-layer'),
+                orbitLines: document.getElementById('orbit-lines-placeholder'),
+                detectors: document.getElementById('detectors-placeholder'),
+                planetList: document.getElementById('planet-list')
+            };
+
+            els.orbitLines.innerHTML = ''; els.detectors.innerHTML = ''; els.planetsLayer.innerHTML = ''; els.planetList.innerHTML = '';
+
+            document.getElementById('sun').onclick = () => showPlanetInfo(sunData);
+
+            planetData.forEach((p, index) => {
+                const radius = p.orbitR * SCALE_ORBIT;
+                const orbitLine = document.createElement('div');
+                orbitLine.className = 'orbit-line';
+                orbitLine.style.width = `${radius * 2}px`; orbitLine.style.height = `${radius * 2}px`;
+                els.orbitLines.appendChild(orbitLine);
+
+                const detector = document.createElement('div');
+                detector.className = 'planet-detector planet-interactive'; detector.id = `detect-${p.id}`;
+                detector.style.width = `${p.size + 15}px`; detector.style.height = `${p.size + 15}px`;
+                detector.onclick = () => showPlanetInfo(p);
+                els.detectors.appendChild(detector);
+
+                const visual = document.createElement('div');
+                visual.className = 'planet-visual planet-interactive'; visual.id = `visual-${p.id}`;
+                visual.style.width = `${p.size}px`; visual.style.height = `${p.size}px`; visual.style.zIndex = index + 10; 
+                visual.style.backgroundColor = p.colorBase;
+                visual.style.boxShadow = `0 0 10px rgba(255,255,255,0.1), 0 0 15px ${p.glow}, 0 0 30px ${p.glow}`;
+
+                const atm = document.createElement('div'); atm.className = 'planet-atmosphere';
+                atm.style.boxShadow = `inset 0 0 ${p.size/3}px rgba(255,255,255,0.2), inset -3px -3px ${p.size/5}px rgba(0,0,0,0.5)`;
+                visual.appendChild(atm);
+
+                if(p.hasRings) { const ringsRear = document.createElement('div'); ringsRear.className = 'saturn-rings'; visual.appendChild(ringsRear); }
+
+                els.planetsLayer.appendChild(visual);
+
+                const li = document.createElement('li'); li.className = 'planet-interactive';
+                li.innerHTML = `<span style="width:12px; height:12px; border-radius:50%; background:${p.colorBase}; display:inline-block; border:1px solid rgba(255,255,255,0.2);"></span> ${p.name}`;
+                li.onclick = () => showPlanetInfo(p);
+                els.planetList.appendChild(li);
+
+                planetObjects.push({ data: p, detectorEl: detector, visualEl: visual, angle: Math.random() * Math.PI * 2, radius: radius, angularSpeed: (BASE_SPEED * p.speed) });
+            });
+        }
+
+        function animationLoop() {
+            if (State.isPlaying) {
+                State.time++;
+                const orbitContainer = document.getElementById('orbit-container');
+                const centerX = orbitContainer.parentElement.offsetWidth / 2; const centerY = orbitContainer.parentElement.offsetHeight / 2;
+                const cosTilt = Math.cos(SYSTEM_TILT * (Math.PI / 180)); 
+
+                planetObjects.forEach(obj => {
+                    obj.angle += obj.angularSpeed * State.speedMultiplier;
+                    const posX = obj.radius * Math.cos(obj.angle); const posY = (obj.radius * Math.sin(obj.angle)) * cosTilt;
+                    const posZ_depth = obj.radius * Math.sin(obj.angle);
+
+                    obj.detectorEl.style.transform = `translate3d(calc(-50% + ${posX}px), calc(-50% + ${posY/cosTilt}px), 0)`;
+                    obj.visualEl.style.left = `${centerX + posX}px`; obj.visualEl.style.top = `${centerY + posY}px`;
+                    obj.visualEl.style.transform = `translate(-50%, -50%)`;
+                    obj.visualEl.style.zIndex = 1000 - Math.round(posZ_depth);
+
+                    const lightAngleRad = obj.angle + Math.PI; 
+                    const lightX = 50 + (40 * Math.cos(lightAngleRad)); const lightY = 50 + (40 * Math.sin(lightAngleRad) * cosTilt); 
+                    obj.visualEl.style.background = `radial-gradient(circle at ${lightX}% ${lightY}%, rgba(255,255,255,0.7) 0%, transparent 40%), radial-gradient(circle at ${lightX}% ${lightY}%, ${obj.data.colorBase} 20%, #000 100%)`;
+                });
+            }
+            requestAnimationFrame(animationLoop);
+        }
+
+        function showPlanetInfo(p) {
+            State.isPlaying = false; updateSimControlUI();
+            const modal = document.getElementById('planet-modal');
+            const modalVisual = document.getElementById('modal-visual-large');
+            
+            modal.classList.remove('hidden');
+            document.getElementById('modal-title').textContent = p.name;
+            document.getElementById('modal-desc').textContent = p.desc;
+            document.getElementById('modal-diameter').textContent = p.diameter;
+            document.getElementById('modal-moons').textContent = p.moons;
+            document.getElementById('modal-rev').textContent = p.rev;
+            document.getElementById('modal-fact').textContent = p.fact;
+            
+            let badgeBg = p.type === "Planet Luar" ? "var(--neon-purple)" : (p.type === "Bintang Pusat" ? "#ff6600" : "var(--neon-blue)");
+            document.getElementById('modal-classification').innerHTML = `<span style="background:${badgeBg}; padding:4px 10px; border-radius:4px; font-size:11px; font-weight:bold; text-transform:uppercase;">${p.type}</span>`;
+            modalVisual.style.background = `radial-gradient(circle at 30% 30%, rgba(255,255,255,0.6) 0%, transparent 50%), radial-gradient(circle at 30% 30%, ${p.colorBase} 20%, #000 100%)`;
+            modalVisual.style.boxShadow = `0 0 40px ${p.glow}, inset 0 0 20px rgba(0,0,0,0.7)`;
+
+            modalVisual.querySelectorAll('.saturn-rings').forEach(r => r.remove());
+            if(p.hasRings) {
+                 const rings = document.createElement('div'); rings.className = 'saturn-rings';
+                 rings.style.width = '220%'; rings.style.height = '220%'; rings.style.transform = 'translate(-50%, -50%) skewY(-5deg) rotateX(75deg)';
+                 modalVisual.appendChild(rings);
+            }
+
+            // PERBAIKAN TOTAL: Sistem Penjelasan Suara yang Kebal Bug Menggunakan Referensi Global State
+            document.getElementById('btn-speak').onclick = () => {
+                window.speechSynthesis.cancel(); // Bersihkan paksa antrean suara lama yang menggantung
+                
+                const textSpeech = p.name === "Matahari" ? `${p.name}. ${p.desc}` : `Planet ${p.name}. ${p.desc}`;
+                
+                // Disimpan di State agar tidak dihapus otomatis oleh garbage collection browser
+                State.currentUtterance = new SpeechSynthesisUtterance(textSpeech);
+                State.currentUtterance.lang = 'id-ID';
+                State.currentUtterance.rate = 1.0; // Kecepatan normal stabil
+                State.currentUtterance.pitch = 1.0; 
+
+                // Event debug pengaman tambahan
+                State.currentUtterance.onerror = (e) => console.log("TTS Error:", e);
+                
+                window.speechSynthesis.speak(State.currentUtterance);
+            };
+        }
+
+        document.getElementById('close-planet').onclick = closeModal;
+        document.getElementById('planet-modal').onclick = (e) => { if(e.target === document.getElementById('planet-modal')) closeModal(); };
+
+        function closeModal() { document.getElementById('planet-modal').classList.add('hidden'); window.speechSynthesis.cancel(); }
+
+        function initControls() {
+            document.getElementById('btn-play-pause').onclick = () => { State.isPlaying = !State.isPlaying; updateSimControlUI(); };
+            document.getElementById('btn-speed').onclick = () => { State.speedMultiplier = State.speedMultiplier === 1.0 ? 4.0 : (State.speedMultiplier === 4.0 ? 0.2 : 1.0); updateSimControlUI(); };
+            document.getElementById('btn-zoom-in').onclick = () => { State.currentZoom = Math.min(1.5, State.currentZoom + 0.1); updateZoomUI(); };
+            document.getElementById('btn-zoom-out').onclick = () => { State.currentZoom = Math.max(0.3, State.currentZoom - 0.1); updateZoomUI(); };
+            document.getElementById('btn-reset').onclick = () => { State.currentZoom = 0.7; State.speedMultiplier = 1.0; State.isPlaying = true; updateZoomUI(); updateSimControlUI(); };
+            
+            document.getElementById('btn-music').onclick = () => {
+                AudioEngine.init();
+                const bgm = document.getElementById('bg-music');
+                const btnMusic = document.getElementById('btn-music');
+                if (bgm.paused) {
+                    bgm.play().catch(e => console.log("Gagal memutar lagu:", e));
+                    btnMusic.textContent = "🔊 Audio: ON";
+                    btnMusic.style.borderColor = "var(--neon-blue)";
+                    btnMusic.classList.add('active');
+                } else {
+                    bgm.pause();
+                    btnMusic.textContent = "🔊 Audio: OFF";
+                    btnMusic.style.borderColor = "rgba(255,255,255,0.2)";
+                    btnMusic.classList.remove('active');
+                }
+            };
+
+            const btnFullscreen = document.getElementById('btn-fullscreen');
+            btnFullscreen.onclick = () => {
+                if (!document.fullscreenElement) { document.documentElement.requestFullscreen(); btnFullscreen.textContent = "🔲 Keluar Fullscreen"; } 
+                else { document.exitFullscreen(); btnFullscreen.textContent = "🔲 Fullscreen"; }
+            };
+            document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) btnFullscreen.textContent = "🔲 Fullscreen"; });
+
+            document.querySelectorAll('.ui-sound, .planet-interactive').forEach(el => {
+                el.addEventListener('mouseenter', () => AudioEngine.playSFX('hover'));
+                el.addEventListener('mousedown', () => {
+                    AudioEngine.init();
+                    AudioEngine.playSFX('click');
+                });
+            });
+
+            initExtraModes();
+        }
+
+        function updateSimControlUI() {
+            document.getElementById('btn-play-pause').textContent = State.isPlaying ? "⏸ Pause" : "▶ Play";
+            document.getElementById('btn-speed').textContent = State.speedMultiplier > 1 ? "⏩ Cepat" : (State.speedMultiplier < 1 ? "⏪ Lambat" : "⏩ Normal");
+        }
+
+        function updateZoomUI() { document.getElementById('orbit-container').style.transform = `translate(-50%, -50%) rotateX(${SYSTEM_TILT}deg) scale(${State.currentZoom})`; }
+
+        function initSpaceBackground() {
+            const canvas = document.getElementById('space-canvas'); const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            const stars = Array.from({ length: 400 }, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 1.5, opacity: Math.random(), blinkSpeed: Math.random() * 0.02 }));
+            function animateStars() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                stars.forEach(s => {
+                    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    s.opacity += s.blinkSpeed; if (s.opacity > 1 || s.opacity < 0) s.blinkSpeed = -s.blinkSpeed;
+                    ctx.fillStyle = `rgba(255, 255, 255, ${Math.abs(s.opacity)})`; ctx.fill();
+                }); requestAnimationFrame(animateStars);
+            } animateStars();
+        }
+
+        function initExtraModes() {
+            const encModal = document.getElementById('encyclopedia-modal'), encGrid = document.getElementById('encyclopedia-grid'), encDetail = document.getElementById('encyclopedia-detail');
+            document.getElementById('btn-encyclopedia').onclick = () => { toggleModeActive('btn-encyclopedia'); encModal.classList.remove('hidden'); encGrid.classList.remove('hidden'); encDetail.classList.add('hidden'); renderEncyclopedia(); };
+            document.getElementById('close-encyclopedia').onclick = () => encModal.classList.add('hidden');
+            document.getElementById('back-encyclopedia').onclick = () => { encDetail.classList.add('hidden'); encGrid.classList.remove('hidden'); };
+
+            function renderEncyclopedia() {
+                encGrid.innerHTML = "";
+                encyclopediaData.forEach(item => {
+                    const card = document.createElement('div'); card.className = 'enc-card planet-interactive';
+                    card.innerHTML = `<div style="width:50px; height:50px; border-radius:50%; background:${item.visual}; margin:0 auto 10px auto; box-shadow: 0 0 10px rgba(255,255,255,0.2);"></div><h3>${item.name}</h3>`;
+                    card.onclick = () => { encGrid.classList.add('hidden'); encDetail.classList.remove('hidden'); document.getElementById('enc-title').textContent = item.name; document.getElementById('enc-visual').style.background = item.visual; document.getElementById('enc-desc').textContent = item.desc; };
+                    encGrid.appendChild(card);
+                });
+                
+                document.querySelectorAll('.enc-card').forEach(el => {
+                    el.addEventListener('mouseenter', () => AudioEngine.playSFX('hover'));
+                    el.addEventListener('mousedown', () => AudioEngine.playSFX('click'));
+                });
+            }
+
+            const quizModal = document.getElementById('quiz-modal'), btnNext = document.getElementById('btn-next-quiz');
+            document.getElementById('btn-quiz').onclick = () => { toggleModeActive('btn-quiz'); quizModal.classList.remove('hidden'); State.quiz = { currentQ: 0, score: 0 }; loadQuiz(); };
+            document.getElementById('close-quiz').onclick = () => quizModal.classList.add('hidden');
+            btnNext.onclick = () => { State.quiz.currentQ++; loadQuiz(); };
+
+            function loadQuiz() {
+                const optsDiv = document.getElementById('quiz-options'), feedbackDiv = document.getElementById('quiz-feedback');
+                optsDiv.innerHTML = ""; feedbackDiv.classList.add('hidden'); btnNext.classList.add('hidden');
+                document.getElementById('quiz-score').textContent = `Skor: ${State.quiz.score}`;
+
+                if (State.quiz.currentQ >= quizData.length) { 
+                    AudioEngine.playSFX('correct'); 
+                    document.getElementById('quiz-question').textContent = "🎉 Misi Kuis Selesai!"; 
+                    optsDiv.innerHTML = `<h2 class="ace-font glow-text" style="text-align:center; color:#00ff64; margin:20px 0;">SKOR KAMU: ${State.quiz.score}</h2>`;
+                    document.getElementById('quiz-score').textContent = ""; return; 
+                }
+
+                const q = quizData[State.quiz.currentQ]; document.getElementById('quiz-question').textContent = `${State.quiz.currentQ + 1}. ${q.q}`;
+                q.opts.forEach((opt, idx) => {
+                    const btn = document.createElement('button'); btn.textContent = opt; btn.className = "btn ui-sound";
+                    btn.addEventListener('mouseenter', () => AudioEngine.playSFX('hover'));
+                    btn.onclick = () => {
+                        feedbackDiv.classList.remove('hidden'); btnNext.classList.remove('hidden');
+                        document.querySelectorAll('#quiz-options button').forEach(b => b.disabled = true);
+                        const title = document.getElementById('feedback-title'), desc = document.getElementById('feedback-desc');
+                        if (idx === q.a) { 
+                            AudioEngine.playSFX('correct'); 
+                            State.quiz.score += 33; title.textContent = "✅ Benar! Hebat!"; feedbackDiv.className = "feedback-correct"; btn.style.background = "#00ff64"; btn.style.color = "#000"; btn.style.borderColor = "#00ff64"; 
+                        } else { 
+                            AudioEngine.playSFX('wrong'); 
+                            title.textContent = "❌ Kurang Tepat"; feedbackDiv.className = "feedback-wrong"; btn.style.background = "#ff3232"; btn.style.borderColor = "#ff3232"; document.querySelectorAll('#quiz-options button')[q.a].style.border = "2px solid #00ff64"; 
+                        }
+                        desc.textContent = q.exp; document.getElementById('quiz-score').textContent = `Skor Sementara: ${State.quiz.score}`;
+                    };
+                    optsDiv.appendChild(btn);
+                });
+            }
+
+            const gameModal = document.getElementById('game-modal');
+            document.getElementById('btn-game').onclick = () => { toggleModeActive('btn-game'); gameModal.classList.remove('hidden'); initMiniGame(); };
+            document.getElementById('close-game').onclick = () => gameModal.classList.add('hidden');
+            document.getElementById('btn-reset-game').onclick = initMiniGame;
+
+            const correctSequence = ['Merkurius', 'Venus', 'Bumi', 'Mars', 'Yupiter', 'Saturnus', 'Uranus', 'Neptunus'];
+
+            function initMiniGame() {
+                State.gameOrder = []; document.getElementById('game-feedback').textContent = "";
+                const slotsContainer = document.getElementById('game-slots'), choicesContainer = document.getElementById('game-choices');
+                slotsContainer.innerHTML = ""; choicesContainer.innerHTML = "";
+
+                for(let i=1; i<=8; i++) { const slot = document.createElement('div'); slot.className = "slot-box"; slot.id = `slot-${i}`; slot.textContent = `${i}. ?`; slotsContainer.appendChild(slot); }
+
+                const shuffledPlanets = [...correctSequence].sort(() => Math.random() - 0.5);
+                shuffledPlanets.forEach(pName => {
+                    const btn = document.createElement('button'); btn.className = "btn game-btn"; btn.textContent = pName;
+                    btn.addEventListener('mouseenter', () => AudioEngine.playSFX('hover'));
+                    btn.onclick = () => {
+                        AudioEngine.playSFX('click');
+                        btn.disabled = true; State.gameOrder.push(pName);
+                        const currentSlotIdx = State.gameOrder.length;
+                        document.getElementById(`slot-${currentSlotIdx}`).textContent = `${currentSlotIdx}. ${pName}`;
+                        document.getElementById(`slot-${currentSlotIdx}`).style.borderColor = "var(--neon-blue)";
+
+                        if(State.gameOrder.length === 8) {
+                            const isCorrect = State.gameOrder.every((val, index) => val === correctSequence[index]);
+                            if(isCorrect) { 
+                                AudioEngine.playSFX('correct'); 
+                                document.getElementById('game-feedback').innerHTML = "<span style='color:#00ff64;'>🎉 Sempurna!</span>"; 
+                            } else { 
+                                AudioEngine.playSFX('wrong'); 
+                                document.getElementById('game-feedback').innerHTML = "<span style='color:#ff3232;'>❌ Masih salah, ulangi yuk!</span>"; 
+                            }
+                        }
+                    };
+                    choicesContainer.appendChild(btn);
+                });
+            }
+
+            document.getElementById('btn-learn').onclick = () => toggleModeActive('btn-learn');
+            function toggleModeActive(id) {
+                document.querySelectorAll('.modes-group .btn').forEach(b => b.classList.remove('active'));
+                document.getElementById(id).classList.add('active');
+                if(id === 'btn-learn') { State.isPlaying = true; updateSimControlUI(); } else { State.isPlaying = false; updateSimControlUI(); }
+            }
+        }
+
+        window.onload = () => {
+            initSpaceBackground(); initSolarSystem(); initControls(); animationLoop(); updateZoomUI(); 
+            setTimeout(() => { const splash = document.getElementById('splash-screen'); splash.style.opacity = '0'; setTimeout(() => splash.style.visibility = 'hidden', 1500); }, 2500);
+        };
+    </script>
+</body>
+</html>
